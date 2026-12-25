@@ -1,0 +1,58 @@
+{
+  "name": "agnoorc",
+  "displayName": "AgnoOrc",
+  "description": "Just an agnostic orchestrator extension for vs code",
+  "version": "0.1.0",
+  "publisher": "DomusDejanas",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DomusDejanas/AgnoOrc"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./src/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agnoorc-container",
+          "title": "AgnoOrc",
+          "icon": "media/agnoorc.svg"
+        }
+      ]
+    },
+    "views": {
+      "agnoorc-container": [
+        {
+          "type": "webview",
+          "id": "agnoorc.main",
+          "name": "Agents"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "agnoorc.newAgent",
+        "title": "AgnoOrc: New Agent"
+      },
+      {
+        "command": "agnoorc.export",
+        "title": "AgnoOrc: Export Agents to Harnesses"
+      },
+      {
+        "command": "agnoorc.openDefinitions",
+        "title": "AgnoOrc: Open agents.json"
+      }
+    ]
+  },
+  "scripts": {
+    "package": "npx @vscode/vsce package"
+  }
+}
