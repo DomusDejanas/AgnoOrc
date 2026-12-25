@@ -14,7 +14,7 @@ function getHtml(webview) {
   .agent-list-item.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
   .sub { font-size: 10px; opacity: .7; }
   label { display: block; font-size: 11px; margin: 8px 0 2px; }
-  input[type=text], textarea, select { width: 100%; box-sizing: border-box; padding: 4px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); font-family: inherit; }
+  input[type=text], input[type=number], textarea, select { width: 100%; box-sizing: border-box; padding: 4px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); font-family: inherit; }
   textarea { min-height: 70px; resize: vertical; }
   button { margin: 4px 4px 0 0; padding: 4px 10px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; cursor: pointer; }
   button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
@@ -35,6 +35,13 @@ function getHtml(webview) {
   <label>Description</label><input type="text" id="f-desc">
   <label>System prompt</label><textarea id="f-prompt"></textarea>
   <label>Model (or "inherit")</label><input type="text" id="f-model">
+  <label>Tools (comma-separated, e.g. * or Read,Write,Bash)</label><input type="text" id="f-tools">
+  <label>Denied tools (comma-separated, Claude Code only)</label><input type="text" id="f-toolsdeny">
+  <label>MCP servers (comma-separated)</label><input type="text" id="f-mcp">
+  <label>Max turns (Claude Code only)</label><input type="number" id="f-maxturns" min="1" step="1">
+  <label>Temperature (not supported by any harness, kept for future use)</label><input type="number" id="f-temperature" min="0" max="2" step="0.1">
+  <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="f-background" style="width:auto;"> Background agent (Claude Code only)</label>
+  <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="f-disabled" style="width:auto;"> Disabled (Copilot: disable-model-invocation; others: warning)</label>
   <label>Sub-agents</label><div id="f-subs"></div>
   <div class="actions">
     <button onclick="save()">Save definitions</button>
@@ -62,11 +69,24 @@ window.addEventListener('message', e => {
     agents = msg.agents;
     if (!selectedId && agents.length) selectedId = agents[0].id;
     if (msg.exportResult) {
-      document.getElementById('result').innerHTML =
-        '<div class="warn">Exported ' + msg.exportResult.files + ' file(s), ' +
-        (msg.exportResult.warnings || 0) + ' compatibility warning(s) shown by VS Code.</div>';
+      const result = document.getElementById('result');
+      result.innerHTML = '';
+      const warn = document.createElement('div');
+      warn.className = 'warn';
+      warn.textContent = 'Exported ' + msg.exportResult.files + ' file(s), ' +
+        (msg.exportResult.warnings || 0) + ' compatibility warning(s) shown by VS Code.';
+      result.appendChild(warn);
     }
     render();
+  } else if (msg.type === 'validationErrors') {
+    const result = document.getElementById('result');
+    result.innerHTML = '';
+    for (const err of msg.errors) {
+      const div = document.createElement('div');
+      div.className = 'warn';
+      div.textContent = err;
+      result.appendChild(div);
+    }
   } else if (msg.type === 'newAgent') {
     newAgent();
   }
@@ -85,11 +105,16 @@ function newAgent() {
   };
   agents.push(a);
   selectedId = a.id;
-  save(true);
   render();
+  save(true);
 }
 
 function selected() { return agents.find(a => a.id === selectedId); }
+
+function parseList(value, fallback) {
+  const items = value.split(',').map(s => s.trim()).filter(Boolean);
+  return items.length ? items : fallback;
+}
 
 function save(silent) {
   const a = selected();
@@ -98,6 +123,15 @@ function save(silent) {
   a.description = document.getElementById('f-desc').value;
   a.systemPrompt = document.getElementById('f-prompt').value;
   a.model = document.getElementById('f-model').value.trim() || 'inherit';
+  a.tools = parseList(document.getElementById('f-tools').value, ['*']);
+  a.toolsDeny = parseList(document.getElementById('f-toolsdeny').value, []);
+  a.mcpServers = parseList(document.getElementById('f-mcp').value, []);
+  const maxTurns = parseInt(document.getElementById('f-maxturns').value, 10);
+  a.maxTurns = isNaN(maxTurns) ? 30 : maxTurns;
+  const temperature = parseFloat(document.getElementById('f-temperature').value);
+  a.temperature = isNaN(temperature) ? 1 : temperature;
+  a.background = document.getElementById('f-background').checked;
+  a.disabled = document.getElementById('f-disabled').checked;
   a.subAgents = Array.from(document.querySelectorAll('#f-subs input:checked')).map(c => c.value);
   vscode.postMessage({ type: 'save', agents });
   if (!silent) render();
@@ -127,8 +161,13 @@ function render() {
   for (const a of agents) {
     const div = document.createElement('div');
     div.className = 'agent-list-item' + (a.id === selectedId ? ' selected' : '');
-    div.innerHTML = '<span>' + a.name + '</span><span class="sub">' +
-      ((a.subAgents || []).length) + ' sub</span>';
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = a.name;
+    const subSpan = document.createElement('span');
+    subSpan.className = 'sub';
+    subSpan.textContent = (a.subAgents || []).length + ' sub';
+    div.appendChild(nameSpan);
+    div.appendChild(subSpan);
     div.onclick = () => { selectedId = a.id; render(); };
     list.appendChild(div);
   }
@@ -139,6 +178,13 @@ function render() {
   document.getElementById('f-desc').value = a.description;
   document.getElementById('f-prompt').value = a.systemPrompt;
   document.getElementById('f-model').value = a.model;
+  document.getElementById('f-tools').value = (a.tools || []).join(', ');
+  document.getElementById('f-toolsdeny').value = (a.toolsDeny || []).join(', ');
+  document.getElementById('f-mcp').value = (a.mcpServers || []).join(', ');
+  document.getElementById('f-maxturns').value = a.maxTurns != null ? a.maxTurns : 30;
+  document.getElementById('f-temperature').value = a.temperature != null ? a.temperature : 1;
+  document.getElementById('f-background').checked = !!a.background;
+  document.getElementById('f-disabled').checked = !!a.disabled;
   const subs = document.getElementById('f-subs');
   subs.innerHTML = '';
   for (const other of agents) {

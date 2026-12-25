@@ -53,6 +53,7 @@
     ]
   },
   "scripts": {
-    "package": "npx @vscode/vsce package"
+    "package": "npx @vscode/vsce package",
+    "test": "node --test"
   }
 }
