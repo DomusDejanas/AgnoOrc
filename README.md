@@ -34,7 +34,14 @@ AgnoOrc usa **un formato interno unico** (`.agnoorc/agents.json` nel workspace) 
 
 ```bash
 # apri la cartella in VS Code e premi F5 per avviare l'Extension Development Host
+
+# esegui i test unitari (node:test, nessuna dipendenza da installare)
+npm test
 ```
+
+Le definizioni in `.agnoorc/agents.json` sono pensate per essere **committate in Git**
+insieme al progetto, così tutto il team condivide la stessa configurazione di agenti.
+In CI (`.github/workflows/ci.yml`) girano syntax check e test a ogni push/PR.
 
 ## Licenza
 
