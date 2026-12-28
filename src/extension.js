@@ -4,6 +4,7 @@ const vscode = require('vscode');
 const { AgnoOrcProvider } = require('./ui/provider');
 const AgentStore = require('./core/agentStore');
 const exporters = require('./core/exporters');
+const { listPresets } = require('./core/presets');
 
 function activate(context) {
   const store = new AgentStore();
@@ -19,6 +20,23 @@ function activate(context) {
     vscode.commands.registerCommand('agnoorc.newAgent', () => {
       provider.focus();
       provider.postMessage({ type: 'newAgent' });
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('agnoorc.addPreset', async () => {
+      const pick = await vscode.window.showQuickPick(
+        listPresets().map(p => ({
+          label: p.name,
+          description: `${p.agentCount} agents`,
+          detail: p.description,
+          presetId: p.id,
+        })),
+        { placeHolder: 'Select an orchestration preset to add to this workspace' }
+      );
+      if (!pick) { return; }
+      provider.focus();
+      provider.requestAddPreset(pick.presetId);
     })
   );
 

@@ -29,6 +29,13 @@ function getHtml(webview) {
 <div id="list"></div>
 <button class="secondary" onclick="newAgent()">+ New agent</button>
 
+<h2>Orchestration presets</h2>
+<div style="display:flex; gap:4px; align-items:center;">
+  <select id="preset-select" style="flex:1;"></select>
+  <button class="secondary" onclick="addPreset()">+ Add preset</button>
+</div>
+<div id="preset-desc" class="sub" style="margin-top:4px;"></div>
+
 <div id="editor" style="display:none; margin-top:12px;">
   <h2>Agent</h2>
   <label>Name (kebab-case)</label><input type="text" id="f-name">
@@ -61,6 +68,7 @@ function getHtml(webview) {
 <script>
 const vscode = acquireVsCodeApi();
 let agents = [];
+let presets = [];
 let selectedId = null;
 
 window.addEventListener('message', e => {
@@ -89,8 +97,40 @@ window.addEventListener('message', e => {
     }
   } else if (msg.type === 'newAgent') {
     newAgent();
+  } else if (msg.type === 'presets') {
+    presets = msg.presets;
+    renderPresets();
+  } else if (msg.type === 'addPreset') {
+    // Invoked from the command palette; the webview holds the freshest state.
+    addPreset(msg.presetId);
   }
 });
+
+function renderPresets() {
+  const select = document.getElementById('preset-select');
+  select.innerHTML = '';
+  select.onchange = updatePresetDesc;
+  for (const p of presets) {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.name + ' (' + p.agentCount + ' agents)';
+    select.appendChild(opt);
+  }
+  updatePresetDesc();
+}
+
+function updatePresetDesc() {
+  const select = document.getElementById('preset-select');
+  const p = presets.find(x => x.id === select.value);
+  document.getElementById('preset-desc').textContent = p ? p.description : '';
+}
+
+function addPreset(presetId) {
+  syncForm();
+  const id = presetId || document.getElementById('preset-select').value;
+  if (!id) return;
+  vscode.postMessage({ type: 'instantiatePreset', presetId: id, agents });
+}
 
 function newAgent() {
   const a = {
@@ -116,7 +156,7 @@ function parseList(value, fallback) {
   return items.length ? items : fallback;
 }
 
-function save(silent) {
+function syncForm() {
   const a = selected();
   if (!a) return;
   a.name = document.getElementById('f-name').value.trim();
@@ -133,6 +173,11 @@ function save(silent) {
   a.background = document.getElementById('f-background').checked;
   a.disabled = document.getElementById('f-disabled').checked;
   a.subAgents = Array.from(document.querySelectorAll('#f-subs input:checked')).map(c => c.value);
+}
+
+function save(silent) {
+  if (!selected()) return;
+  syncForm();
   vscode.postMessage({ type: 'save', agents });
   if (!silent) render();
 }
