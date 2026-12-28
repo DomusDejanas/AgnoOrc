@@ -43,6 +43,10 @@
         "title": "AgnoOrc: New Agent"
       },
       {
+        "command": "agnoorc.addPreset",
+        "title": "AgnoOrc: Add Orchestration Preset"
+      },
+      {
         "command": "agnoorc.export",
         "title": "AgnoOrc: Export Agents to Harnesses"
       },

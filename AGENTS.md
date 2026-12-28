@@ -13,15 +13,37 @@ agent harnesses ("agnostic orchestrator").
 
 ## Project layout
 - `src/extension.js` — entry point: `activate`/`deactivate`, registers the webview
-  provider and the commands `agnoorc.newAgent`, `agnoorc.export`, `agnoorc.openDefinitions`.
+  provider and the commands `agnoorc.newAgent`, `agnoorc.addPreset`, `agnoorc.export`,
+  `agnoorc.openDefinitions`.
 - `src/core/agentStore.js` — loads/saves `.agnoorc/agents.json` in the workspace.
 - `src/core/schema.js` — validation of the internal agent format.
 - `src/core/compatibility.js` — per-field / per-harness compatibility badges.
+- `src/core/presets.js` — orchestration presets (see below); pure module, no `vscode`
+  import, so it is unit-testable with plain `node --test`.
 - `src/core/exporters/` — one exporter per harness, plus `index.js` orchestrating export.
 - `src/ui/provider.js`, `src/ui/html.js` — webview panel (Activity Bar container
   `agnoorc-container`, view `agnoorc.main`).
 - `test/` — unit tests using `node:test`.
 - `media/agnoorc.svg` — Activity Bar icon.
+
+## Orchestration presets
+`src/core/presets.js` holds ready-made agent teams (supervisor + specialists,
+sequential pipeline, implement + review pair) that the user adds in one click from
+the webview ("Orchestration presets" section) or the `agnoorc.addPreset` command.
+Key facts for future changes:
+- Inside a preset, agents reference each other by a preset-local `key`; sub-agent
+  lists contain keys. `instantiatePreset(preset, existingAgents, generateId?)`
+  remaps keys to fresh ids (two passes, so forward references work) and deduplicates
+  names against existing agents (`reviewer` → `reviewer-2`, kebab-case safe).
+- Preset graphs must be **acyclic** — `validateAgent` rejects cycles, so "review
+  loop" presets are one-directional (implementer → reviewer), never mutual.
+- `validatePreset(preset)` checks a preset definition itself (unique keys,
+  resolvable refs, acyclic graph) by reusing `validateAgent` with synthetic ids.
+- The webview sends its in-memory agents with `instantiatePreset` messages so
+  unsaved form edits survive; the command-palette path delegates to the webview
+  when the panel is alive, else loads from the store (`provider.requestAddPreset`).
+- The default id generator is module-level (shared counter) so repeated
+  instantiations within the same millisecond cannot collide.
 
 ## Harness export targets
 | Harness | Format | Path |
